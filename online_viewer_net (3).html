@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Límites y Funciones — Calculadora y Graficadora</title>
+
+  <!-- Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/mathjs@11.11.0/lib/browser/math.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#7dd3fc; --muted:#94a3b8; --glass: rgba(255,255,255,0.03);
+    }
+    body{
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg,#071028 0%, #071b2d 100%);
+      color: #e6eef8;
+      margin:0;
+      padding:20px;
+    }
+    header{
+      display:flex; gap:16px; align-items:center; margin-bottom:18px;
+    }
+    header h1{ margin:0; font-size:20px; }
+    .container{ display:grid; grid-template-columns: 420px 1fr; gap:18px; align-items:start; }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:12px; padding:14px; box-shadow: 0 6px 24px rgba(2,6,23,0.6);
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+    label{ display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+    input[type="text"], select, input[type="number"]{
+      width:100%; padding:8px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.04);
+      background:var(--glass); color:inherit; box-sizing:border-box;
+    }
+    .row{ display:flex; gap:8px; }
+    button{
+      background: linear-gradient(90deg,var(--accent), #60a5fa);
+      border: none; padding:10px 12px; border-radius:10px; color:#04263a; font-weight:600;
+      cursor:pointer;
+    }
+    small{ color:var(--muted); display:block; margin-top:6px; }
+    #plot{ height:520px; }
+    .result{ margin-top:10px; padding:10px; border-radius:8px; background: rgba(255,255,255,0.02); font-family:monospace; }
+    .examples{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+    .chip{ background:rgba(255,255,255,0.03); padding:6px 8px; border-radius:999px; cursor:pointer; border:1px solid rgba(255,255,255,0.02); font-size:13px; }
+    footer{ margin-top:12px; color:var(--muted); font-size:13px; }
+    @media (max-width:900px){ .container{ grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📐 Límites y Funciones — Calculadora + Graficadora</h1>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <label for="fn">Función (usa <code>x</code>)</label>
+      <input id="fn" type="text" placeholder="ej: (sin(x)-x)/x^3" value="(sin(x)-x)/x^3" />
+
+      <div style="height:10px"></div>
+
+      <div class="row">
+        <div style="flex:1">
+          <label for="a">Punto a evaluar (a)</label>
+          <input id="a" type="text" placeholder="ej: 0 o Infinity" value="0" />
+        </div>
+        <div style="width:120px">
+          <label for="side">Límite</label>
+          <select id="side">
+            <option value="two">Bilateral</option>
+            <option value="left">Por la izquierda</option>
+            <option value="right">Por la derecha</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <label for="tol">Tolerancia / precisión (opcional)</label>
+      <input id="tol" type="number" step="any" min="1e-12" placeholder="ej: 1e-6" value="1e-6" />
+
+      <div style="height:10px"></div>
+
+      <div class="row">
+        <button id="calc">Calcular límite</button>
+        <button id="plotBtn">Graficar entorno</button>
+        <button id="exampleBtn">Ejemplos</button>
+      </div>
+
+      <div class="result" id="result">Resultado: —</div>
+
+      <div style="height:10px"></div>
+
+      <label>Consejos / notas</label>
+      <small>
+        - Escribe funciones usando notación JS/mathjs: <code>sin(x)</code>, <code>cos(x)</code>,
+        <code>exp(x)</code>, <code>log(x)</code>, <code>sqrt(x)</code>, <code>^</code> para potencia.<br>
+        - Para límites en ∞ escribe <code>a = Infinity</code> o <code>-Infinity</code>.<br>
+        - La calculadora usa aproximación numérica con varios pasos (intenta detectar indeterminaciones y diferencias laterales).
+      </small>
+
+      <div style="height:8px"></div>
+
+      <div class="examples" id="examples" style="display:none">
+        <div class="chip" data-fn="sin(x)/x" data-a="0">(sin(x))/x  a=0</div>
+        <div class="chip" data-fn="(1-cos(x))/x^2" data-a="0">(1-cos(x))/x^2  a=0</div>
+        <div class="chip" data-fn="(x^2-1)/(x-1)" data-a="1">(x^2-1)/(x-1)  a=1</div>
+        <div class="chip" data-fn="1/x" data-a="0">1/x  a=0</div>
+        <div class="chip" data-fn="(1+1/x)^x" data-a="Infinity">(1+1/x)^x  a=Infinity</div>
+        <div class="chip" data-fn="(sin(x)-x)/x^3" data-a="0">(sin(x)-x)/x^3  a=0</div>
+      </div>
+
+    </div>
+
+    <div class="card" id="rightCard">
+      <div id="plot"></div>
+      <div style="height:8px"></div>
+      <div style="display:flex; gap:12px; align-items:center;">
+        <div><strong>Dominio mostrado:</strong> <span id="domainInfo">-5 … 5</span></div>
+        <div style="flex:1"></div>
+        <button id="exportPng">Descargar PNG</button>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    Tip: para publicar la página súbela a GitHub Pages, Netlify o Vercel — funciona como página estática.
+  </footer>
+
+<script>
+(function(){
+  const math = window.math;
+
+  // Helpers: safe eval for function of x using math.js
+  function makeFunction(expr) {
+    try {
+      // compile expression into math.js compiled expression (faster)
+      const node = math.parse(expr);
+      const code = node.compile();
+      return function(x){
+        // treat Infinity strings or numeric
+        const scope = { x: x };
+        // math.js uses Number.POSITIVE_INFINITY when x is Infinity
+        return code.evaluate(scope);
+      };
+    } catch (e) {
+      throw new Error('Expresión inválida: ' + e.message);
+    }
+  }
+
+  // Numeric limit approximation
+  function numericLimit(fn, a, side='two', tol = 1e-6) {
+    // If a is +-Infinity, evaluate limit as x->inf by sampling increasing x
+    if (!isFinite(a)) {
+      const pos = (a === Infinity);
+      // sample sequence of x values growing exponentially
+      const seq = [];
+      for (let k=1;k<=12;k++){
+        const val = pos ? Math.pow(10,k) : -Math.pow(10,k);
+        seq.push(val);
+      }
+      const vals = seq.map(x => safeEval(fn, x));
+      // check last few values stable
+      return analyzeSequence(vals, tol);
+    }
+
+    // otherwise approach from left and right
+    const hs = [1e-1,1e-2,1e-3,1e-4,1e-5,1e-6,1e-7,1e-8];
+    const left = [], right = [];
+    for (let h of hs) {
+      left.push(safeEval(fn, a - h));
+      right.push(safeEval(fn, a + h));
+    }
+    if (side === 'left') return analyzeSequence(left, tol);
+    if (side === 'right') return analyzeSequence(right, tol);
+
+    // bilateral: compare left and right
+    const leftRes = analyzeSequence(left, tol);
+    const rightRes = analyzeSequence(right, tol);
+    // if either side was "diverge" return that
+    if (leftRes.type === 'error' || rightRes.type === 'error') {
+      return { type:'error', message: leftRes.message || rightRes.message };
+    }
+    // if both converge and close enough -> limit
+    if (leftRes.type === 'converge' && rightRes.type === 'converge') {
+      const L = (leftRes.value + rightRes.value)/2;
+      if (!Number.isFinite(L)) return { type:'infty', value: L };
+      if (Math.abs(leftRes.value - rightRes.value) <= Math.max(tol, Math.abs(L)*tol)) {
+        return { type:'converge', value: L };
+      } else {
+        return { type:'no-limit', left:leftRes.value, right:rightRes.value };
+      }
+    }
+    // if left and right go to +inf/-inf detect
+    if (leftRes.type === 'infty' || rightRes.type === 'infty') {
+      return { type:'infty', left:leftRes.value, right:rightRes.value };
+    }
+    return { type:'unknown', left:leftRes, right:rightRes };
+  }
+
+  // Evaluate safely with try/catch and return numeric or Infinity/NaN
+  function safeEval(fn, x) {
+    try {
+      const v = fn(x);
+      if (typeof v === 'number') return v;
+      // math.js can return complex numbers — handle if real
+      if (v && typeof v === 'object' && 're' in v) {
+        if (Math.abs(v.im) < 1e-12) return v.re;
+        // complex -> treat as error
+        return NaN;
+      }
+      return Number(v);
+    } catch(e) {
+      return NaN;
+    }
+  }
+
+  // analyze sequence of numbers for convergence or divergence
+  function analyzeSequence(values, tol) {
+    // Filter out NaN values
+    const finiteVals = values.filter(v => Number.isFinite(v));
+    if (finiteVals.length === 0) {
+      // if values are +-Infinity maybe represented as Infinity
+      const infSigns = values.map(v => (v === Infinity ? 1 : (v === -Infinity ? -1 : 0)));
+      const sumSign = infSigns.reduce((a,b)=>a+b,0);
+      if (sumSign === values.length) return { type:'infty', value: Infinity };
+      if (sumSign === -values.length) return { type:'infty', value: -Infinity };
+      return { type:'error', message: 'No hay valores finitos (indeterminación o error).' };
+    }
+    // Check last 3 values for stability
+    const last = finiteVals.slice(-4);
+    const avg = last.reduce((a,b)=>a+b,0)/last.length;
+    const maxDiff = Math.max(...last.map(v => Math.abs(v - avg)));
+    if (maxDiff <= Math.max(tol, Math.abs(avg)*tol)) {
+      return { type:'converge', value: avg };
+    }
+    // Check monotone blow-up to Infinity
+    const allPositive = values.every(v => v > 0 || v === Infinity);
+    const increasing = isMonotoneIncreasing(values.map(v => (isFinite(v) ? v : (v===Infinity?1e308:NaN))));
+    if (allPositive && increasing) return { type:'infty', value: Infinity };
+    const allNegative = values.every(v => v < 0 || v === -Infinity);
+    const decreasing = isMonotoneDecreasing(values.map(v => (isFinite(v) ? v : (v===-Infinity?-1e308:NaN))));
+    if (allNegative && decreasing) return { type:'infty', value: -Infinity };
+    return { type:'no-converge', lastSample:last, values:values };
+  }
+
+  function isMonotoneIncreasing(arr){
+    for (let i=1;i<arr.length;i++){
+      if (!Number.isFinite(arr[i-1]) || !Number.isFinite(arr[i])) continue;
+      if (arr[i] + 1e-12 < arr[i-1]) return false;
+    }
+    return true;
+  }
+  function isMonotoneDecreasing(arr){
+    for (let i=1;i<arr.length;i++){
+      if (!Number.isFinite(arr[i-1]) || !Number.isFinite(arr[i])) continue;
+      if (arr[i] - 1e-12 > arr[i-1]) return false;
+    }
+    return true;
+  }
+
+  // UI wiring
+  const fnInput = document.getElementById('fn');
+  const aInput = document.getElementById('a');
+  const sideSel = document.getElementById('side');
+  const tolInput = document.getElementById('tol');
+  const resultDiv = document.getElementById('result');
+  const plotDiv = document.getElementById('plot');
+  const domainInfo = document.getElementById('domainInfo');
+
+  let lastCompiled = null;
+
+  function parseAraw(aRaw) {
+    if (typeof aRaw === 'number') return aRaw;
+    const s = (''+aRaw).trim();
+    if (/^[-+]?Infinity$/i.test(s)) return (s[0]=='-'? -Infinity: Infinity);
+    // try numeric parse
+    const n = Number(s);
+    if (!Number.isNaN(n)) return n;
+    throw new Error('Punto "a" inválido. Usa número real o "Infinity"/"-Infinity".');
+  }
+
+  document.getElementById('calc').addEventListener('click', () => {
+    const expr = fnInput.value.trim();
+    const aRaw = aInput.value.trim();
+    const side = sideSel.value;
+    const tol = Number(tolInput.value) || 1e-6;
+
+    resultDiv.textContent = 'Calculando…';
+
+    try {
+      const a = parseAraw(aRaw);
+      const fn = makeFunction(expr);
+      lastCompiled = fn;
+      const out = numericLimit(fn, a, side, tol);
+      displayResult(out, a, side);
+    } catch(err) {
+      resultDiv.textContent = 'Error: ' + err.message;
+    }
+  });
+
+  function displayResult(out, a, side) {
+    if (!out) { resultDiv.textContent = 'No se obtuvo resultado.'; return; }
+    if (out.type === 'converge') {
+      resultDiv.innerHTML = `<strong>Límite ≈</strong> ${niceNum(out.value)}`;
+    } else if (out.type === 'infty') {
+      const suffix = (out.value === -Infinity) ? '−∞' : '+∞';
+      resultDiv.innerHTML = `<strong>Límite diverge a:</strong> ${suffix}`;
+    } else if (out.type === 'no-limit') {
+      resultDiv.innerHTML = `<strong>No existe límite bilateral.</strong><br> Límite izquierda ≈ ${niceNum(out.left)}, derecha ≈ ${niceNum(out.right)}`;
+    } else if (out.type === 'error') {
+      resultDiv.innerHTML = `<strong>Error:</strong> ${out.message}`;
+    } else if (out.type === 'no-converge') {
+      resultDiv.innerHTML = `<strong>No converge (muestra):</strong> ${JSON.stringify(out.lastSample)}`;
+    } else {
+      resultDiv.innerHTML = `<strong>Resultado:</strong> ${JSON.stringify(out)}`;
+    }
+  }
+
+  function niceNum(x) {
+    if (!Number.isFinite(x)) return (x===Infinity? '+∞' : (x===-Infinity? '-∞' : String(x)));
+    // round to a reasonable number of digits
+    const abs = Math.abs(x);
+    if (abs !== 0 && (abs < 1e-4 || abs > 1e6)) {
+      return x.toExponential(6);
+    }
+    return Number.parseFloat(x.toFixed(8)).toString();
+  }
+
+  // Plotting
+  function plotFunctionAround(fn, center, width = 6, npoints = 800) {
+    // choose domain
+    if (!isFinite(center)) {
+      // center at 0 for infinities
+      center = (center === Infinity) ? 10 : -10;
+    }
+    const left = center - width/2;
+    const right = center + width/2;
+    const xs = [];
+    const ys = [];
+    for (let i=0;i<npoints;i++){
+      const x = left + (i/(npoints-1))*(right-left);
+      xs.push(x);
+      const y = safeEval(fn, x);
+      ys.push(Number.isFinite(y) ? y : null);
+    }
+    const trace = {
+      x: xs, y: ys, mode:'lines', name:'f(x)', line:{width:2}
+    };
+    // highlight point if defined
+    const px = center;
+    const py = safeEval(fn, px);
+    const markers = [];
+    if (Number.isFinite(py)) {
+      markers.push({ x:[px], y:[py], mode:'markers', marker:{size:8}, name:`f(${center})`});
+    } else {
+      // try small offset to show behavior
+      const pyL = safeEval(fn, center - 1e-6);
+      const pyR = safeEval(fn, center + 1e-6);
+      if (Number.isFinite(pyL)) markers.push({ x:[center-1e-6], y:[pyL], mode:'markers', marker:{size:6}, name:'left approx'});
+      if (Number.isFinite(pyR)) markers.push({ x:[center+1e-6], y:[pyR], mode:'markers', marker:{size:6}, name:'right approx'});
+    }
+
+    const data = [trace, ...markers];
+    const layout = {
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      plot_bgcolor: 'rgba(255,255,255,0.02)',
+      xaxis:{ title:'x' },
+      yaxis:{ title:'y' },
+      margin:{l:50,r:20,t:20,b:40}
+    };
+    Plotly.newPlot(plotDiv, data, layout, {responsive:true});
+    domainInfo.textContent = left.toFixed(4)+' … '+right.toFixed(4);
+  }
+
+  document.getElementById('plotBtn').addEventListener('click', () => {
+    const expr = fnInput.value.trim();
+    const aRaw = aInput.value.trim();
+    try {
+      const a = parseAraw(aRaw);
+      const fn = makeFunction(expr);
+      lastCompiled = fn;
+      plotFunctionAround(fn, a, 10, 1200);
+    } catch(e){
+      resultDiv.textContent = 'Error graficando: ' + e.message;
+    }
+  });
+
+  // Example / chips wiring
+  document.getElementById('exampleBtn').addEventListener('click', () => {
+    const ex = document.getElementById('examples');
+    ex.style.display = ex.style.display === 'none' ? 'flex' : 'none';
+  });
+  document.querySelectorAll('.chip').forEach(ch => {
+    ch.addEventListener('click', (ev) => {
+      fnInput.value = ch.dataset.fn;
+      aInput.value = ch.dataset.a;
+      document.getElementById('examples').style.display='none';
+    });
+  });
+
+  // Export PNG
+  document.getElementById('exportPng').addEventListener('click', () => {
+    Plotly.toImage(plotDiv, {format:'png', width:1200, height:700}).then(function(dataUrl){
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = 'grafica.png';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    });
+  });
+
+  // small convenience: calculate on Enter in any input
+  [fnInput, aInput, tolInput].forEach(el => {
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('calc').click();
+    });
+  });
+
+  // run a first default plot
+  try {
+    lastCompiled = makeFunction(fnInput.value);
+    plotFunctionAround(lastCompiled, parseAraw(aInput.value), 10, 1200);
+  } catch(e){ /* ignore */ }
+
+})();
+</script>
+
+</body>
+</html>
